@@ -72,12 +72,47 @@ const DB = {
   getGroups() {
     return this.load().groups;
   },
+  getCurrentUserGroups() {
+    const d = this.load();
+    return d.groups.filter((g) =>
+      Array.isArray(g.memberIds) && g.memberIds.includes(d.currentUserId)
+    );
+  },
   getGroup(id) {
     return this.load().groups.find((g) => g.id === id);
   },
+  _validateGroupName(name) {
+    if (typeof name !== "string") {
+      throw Object.assign(new TypeError("Group name must be text."), { code: "GROUP_NAME_INVALID_TYPE" });
+    }
+
+    const normalizedName = name.trim();
+    if (!normalizedName) {
+      throw Object.assign(new Error("Please enter a group name."), { code: "GROUP_NAME_REQUIRED" });
+    }
+    if (normalizedName.length < 2) {
+      throw Object.assign(new Error("Group name must be at least 2 characters."), { code: "GROUP_NAME_TOO_SHORT" });
+    }
+    if (normalizedName.length > 50) {
+      throw Object.assign(new Error("Group name must be 50 characters or fewer."), { code: "GROUP_NAME_TOO_LONG" });
+    }
+
+    return normalizedName;
+  },
   createGroup(name) {
     const d = this.load();
-    const g = { id: this._id("g"), name, hostId: d.currentUserId, memberIds: [d.currentUserId] };
+    const normalizedName = this._validateGroupName(name);
+    const currentUser = d.users.find((u) => u.id === d.currentUserId);
+    if (!currentUser) {
+      throw Object.assign(new Error("Current user could not be found."), { code: "CURRENT_USER_NOT_FOUND" });
+    }
+
+    const g = {
+      id: this._id("g"),
+      name: normalizedName,
+      hostId: currentUser.id,
+      memberIds: [currentUser.id],
+    };
     d.groups.push(g);
     this.save(d);
     return g;

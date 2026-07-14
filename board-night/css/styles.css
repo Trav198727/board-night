@@ -73,6 +73,16 @@ input, select, textarea {
 }
 textarea { min-height: 70px; resize: vertical; }
 
+.form-help,
+.form-status {
+  margin: 5px 0 0;
+  font-size: .85rem;
+}
+.form-help { color: var(--muted); }
+.form-status { min-height: 1.3em; }
+.form-status.error { color: var(--red); }
+input[aria-invalid="true"] { border-color: var(--red); }
+
 .btn {
   display: inline-block;
   background: var(--accent);
@@ -85,6 +95,7 @@ textarea { min-height: 70px; resize: vertical; }
   text-decoration: none;
 }
 .btn:hover { background: var(--accent-dark); }
+.btn:disabled { opacity: .65; cursor: not-allowed; }
 .btn.secondary { background: #fff; color: var(--ink); border: 1px solid var(--line); }
 .btn.secondary:hover { background: #f7f4ee; }
 .btn.small { padding: 5px 10px; font-size: .85rem; }

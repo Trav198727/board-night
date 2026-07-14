@@ -11,21 +11,25 @@
 
   <div class="container">
     <h1>Your Groups</h1>
-    <p class="subtle">Story 1: create a group. It appears below.</p>
 
     <div class="card">
       <h3>Create a board game group</h3>
-      <label for="groupName">Group name</label>
-      <input id="groupName" placeholder="e.g. Friday Night Catan" />
-      <div class="btn-row">
-        <button class="btn" id="createGroupBtn">Create group</button>
-      </div>
+      <form id="createGroupForm" novalidate>
+        <label for="groupName">Group name</label>
+        <input id="groupName" name="groupName" placeholder="e.g. Friday Night Catan"
+               required minlength="2" maxlength="50"
+               aria-describedby="groupNameHelp groupNameStatus" aria-invalid="false" />
+        <p class="form-help" id="groupNameHelp">Choose a name that identifies your board game group.</p>
+        <p class="form-status" id="groupNameStatus" role="status" aria-live="polite" aria-atomic="true"></p>
+        <div class="btn-row">
+          <button class="btn" id="createGroupBtn" type="submit">Create group</button>
+        </div>
+      </form>
     </div>
 
     <h2>Groups</h2>
     <div id="groupList" class="grid"></div>
 
-    <footer class="note">Scaffold — replace the data layer with a real backend when ready.</footer>
   </div>
 
   <script src="js/data.js"></script>
@@ -36,7 +40,7 @@
 
       function renderGroups() {
         const list = document.getElementById("groupList");
-        const groups = DB.getGroups();
+        const groups = DB.getCurrentUserGroups();
         if (!groups.length) {
           list.innerHTML = '<p class="empty">No groups yet — create one above.</p>';
           return;
@@ -52,12 +56,54 @@
         }).join("");
       }
 
-      document.getElementById("createGroupBtn").addEventListener("click", function () {
-        const name = document.getElementById("groupName").value.trim();
-        if (!name) { alert("Please enter a group name."); return; }
-        DB.createGroup(name);
-        document.getElementById("groupName").value = "";
-        renderGroups();
+      const form = document.getElementById("createGroupForm");
+      const nameInput = document.getElementById("groupName");
+      const status = document.getElementById("groupNameStatus");
+      const submitButton = document.getElementById("createGroupBtn");
+      let isSubmitting = false;
+
+      function clearMessage() {
+        status.textContent = "";
+        status.classList.remove("error");
+        nameInput.setAttribute("aria-invalid", "false");
+      }
+
+      function showError(message) {
+        status.textContent = message;
+        status.classList.add("error");
+        nameInput.setAttribute("aria-invalid", "true");
+      }
+
+      function messageForError(error) {
+        const messages = {
+          GROUP_NAME_INVALID_TYPE: "Please enter a valid group name.",
+          GROUP_NAME_REQUIRED: "Please enter a group name.",
+          GROUP_NAME_TOO_SHORT: "Group name must be at least 2 characters.",
+          GROUP_NAME_TOO_LONG: "Group name must be 50 characters or fewer.",
+          CURRENT_USER_NOT_FOUND: "We couldn't identify the current user. Please refresh and try again.",
+        };
+        return messages[error && error.code] || "We couldn't create the group. Please try again.";
+      }
+
+      nameInput.addEventListener("input", clearMessage);
+
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        if (isSubmitting) return;
+
+        clearMessage();
+        isSubmitting = true;
+        submitButton.disabled = true;
+
+        try {
+          const group = DB.createGroup(nameInput.value);
+          window.location.href = "group.html?group=" + encodeURIComponent(group.id);
+        } catch (error) {
+          showError(messageForError(error));
+          isSubmitting = false;
+          submitButton.disabled = false;
+          nameInput.focus();
+        }
       });
 
       renderGroups();
