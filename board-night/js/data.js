@@ -8,7 +8,7 @@
  * Data shape:
  *   users:   [{ id, name, email }]
  *   groups:  [{ id, name, hostId, memberIds: [] }]
- *   events:  [{ id, groupId, hostId, title, date, time, location, description, cancelled }]
+ *   events:  [{ id, groupId, hostId, invitedMemberIds: [], title, date, time, location, description, cancelled }]
  *   rsvps:   [{ id, eventId, userId, status }]   status = "going" | "maybe" | "no"
  */
 
@@ -29,6 +29,7 @@ const DB = {
       events: [
         {
           id: "e1", groupId: "g1", hostId: "u1",
+          invitedMemberIds: ["u1", "u2"],
           title: "Catan Night", date: "2026-07-09", time: "19:00",
           location: "Sam's place", description: "Bring snacks!", cancelled: false,
         },
@@ -47,7 +48,23 @@ const DB = {
       localStorage.setItem(this.KEY, JSON.stringify(seed));
       return seed;
     }
-    return JSON.parse(raw);
+    const data = JSON.parse(raw);
+    let migrated = false;
+
+    // Older saved events predate event-specific invitations. Preserve their
+    // host and anyone who already submitted an RSVP as invited members.
+    data.events.forEach((event) => {
+      if (!Array.isArray(event.invitedMemberIds)) {
+        const previousRsvpIds = data.rsvps
+          .filter((rsvp) => rsvp.eventId === event.id)
+          .map((rsvp) => rsvp.userId);
+        event.invitedMemberIds = [...new Set([event.hostId, ...previousRsvpIds].filter(Boolean))];
+        migrated = true;
+      }
+    });
+
+    if (migrated) this.save(data);
+    return data;
   },
 
   save(data) {
@@ -139,6 +156,57 @@ const DB = {
     return user;
   },
 
+  getEventMembers(eventId) {
+    const d = this.load();
+    const event = d.events.find((item) => item.id === eventId);
+    if (!event) return [];
+    return event.invitedMemberIds
+      .map((id) => d.users.find((user) => user.id === id))
+      .filter(Boolean);
+  },
+  getAvailableEventMembers(eventId) {
+    const d = this.load();
+    const event = d.events.find((item) => item.id === eventId);
+    if (!event) return [];
+    const group = d.groups.find((item) => item.id === event.groupId);
+    if (!group) return [];
+    return group.memberIds
+      .filter((id) => !event.invitedMemberIds.includes(id))
+      .map((id) => d.users.find((user) => user.id === id))
+      .filter(Boolean);
+  },
+  inviteMembersToEvent(eventId, userIds) {
+    const d = this.load();
+    const event = d.events.find((item) => item.id === eventId);
+    if (!event) {
+      throw Object.assign(new Error("Event could not be found."), { code: "EVENT_NOT_FOUND" });
+    }
+    if (event.hostId !== d.currentUserId) {
+      throw Object.assign(new Error("Only the event host can invite members."), { code: "HOST_ONLY" });
+    }
+    if (event.cancelled) {
+      throw Object.assign(new Error("Members cannot be invited to a cancelled event."), { code: "EVENT_CANCELLED" });
+    }
+
+    const group = d.groups.find((item) => item.id === event.groupId);
+    if (!group) {
+      throw Object.assign(new Error("Event group could not be found."), { code: "GROUP_NOT_FOUND" });
+    }
+
+    const requestedIds = Array.isArray(userIds) ? [...new Set(userIds)] : [];
+    const invalidId = requestedIds.find((id) => !group.memberIds.includes(id));
+    if (invalidId) {
+      throw Object.assign(new Error("Only group members can be invited to this event."), { code: "NOT_GROUP_MEMBER" });
+    }
+
+    const addedIds = requestedIds.filter((id) => !event.invitedMemberIds.includes(id));
+    event.invitedMemberIds.push(...addedIds);
+    this.save(d);
+    return addedIds
+      .map((id) => d.users.find((user) => user.id === id))
+      .filter(Boolean);
+  },
+
   /* ---- events ---- */
   getEvents(groupId) {
     return this.load().events.filter((e) => e.groupId === groupId);
@@ -152,6 +220,7 @@ const DB = {
       id: this._id("e"),
       groupId: ev.groupId,
       hostId: d.currentUserId,
+      invitedMemberIds: [d.currentUserId],
       title: ev.title || "Game Night",
       date: ev.date || "",
       time: ev.time || "",

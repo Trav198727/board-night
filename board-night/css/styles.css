@@ -81,7 +81,28 @@ textarea { min-height: 70px; resize: vertical; }
 .form-help { color: var(--muted); }
 .form-status { min-height: 1.3em; }
 .form-status.error { color: var(--red); }
+.form-status.success { color: var(--green); }
 input[aria-invalid="true"] { border-color: var(--red); }
+
+.member-picker {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+.member-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.member-option:hover { background: #f7f4ee; }
+.member-option input { width: auto; margin: 0; }
+.card hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 
 .btn {
   display: inline-block;

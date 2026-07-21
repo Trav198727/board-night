@@ -38,11 +38,22 @@
       <h3>Going</h3><ul class="plain" id="listGoing"></ul>
       <h3>Maybe</h3><ul class="plain" id="listMaybe"></ul>
       <h3>Can't make it</h3><ul class="plain" id="listNo"></ul>
+      <h3>Awaiting response</h3><ul class="plain" id="listPending"></ul>
     </div>
 
     <!-- Host controls: Stories 5, 8, 9 -->
     <div class="card" id="hostBox">
       <h3>Host controls</h3>
+      <div id="inviteSection">
+        <h4>Invite group members</h4>
+        <p class="subtle">Choose members of this group to add to the event.</p>
+        <div class="member-picker" id="inviteMemberList"></div>
+        <p class="form-status" id="inviteStatus" role="status" aria-live="polite"></p>
+        <div class="btn-row">
+          <button class="btn" id="inviteMembersBtn" type="button">Invite selected</button>
+        </div>
+      </div>
+      <hr />
       <div class="btn-row">
         <a class="btn secondary" id="editBtn" href="#">Edit event</a>
         <a class="btn secondary" id="emailBtn" href="#">Send email invites</a>
@@ -88,10 +99,12 @@
 
       function renderWhosComing() {
         const rsvps = DB.getRsvps(ev.id);
-        const buckets = { going: [], maybe: [], no: [] };
-        rsvps.forEach(function (r) {
-          const u = DB.load().users.find(function (x) { return x.id === r.userId; });
-          if (u && buckets[r.status]) buckets[r.status].push(u.name);
+        const buckets = { going: [], maybe: [], no: [], pending: [] };
+        const rsvpByUser = {};
+        rsvps.forEach(function (rsvp) { rsvpByUser[rsvp.userId] = rsvp.status; });
+        DB.getEventMembers(ev.id).forEach(function (member) {
+          const status = rsvpByUser[member.id] || "pending";
+          if (buckets[status]) buckets[status].push(member.name);
         });
         function fill(id, names) {
           const ul = document.getElementById(id);
@@ -102,7 +115,31 @@
         fill("listGoing", buckets.going);
         fill("listMaybe", buckets.maybe);
         fill("listNo", buckets.no);
+        fill("listPending", buckets.pending);
         document.getElementById("goingCount").textContent = buckets.going.length;
+      }
+
+      function renderInvitePicker() {
+        if (!amHost) return;
+        const picker = document.getElementById("inviteMemberList");
+        const button = document.getElementById("inviteMembersBtn");
+        if (ev.cancelled) {
+          picker.innerHTML = '<p class="empty">Cancelled events cannot receive new invitations.</p>';
+          button.disabled = true;
+          return;
+        }
+        const available = DB.getAvailableEventMembers(ev.id);
+        if (!available.length) {
+          picker.innerHTML = '<p class="empty">All group members have been invited.</p>';
+          button.disabled = true;
+          return;
+        }
+        picker.innerHTML = available.map(function (member) {
+          return '<label class="member-option"><input type="checkbox" name="inviteMember" value="' +
+            esc(member.id) + '"><span><strong>' + esc(member.name) + '</strong><br><span class="subtle">' +
+            esc(member.email || "No email provided") + '</span></span></label>';
+        }).join("");
+        button.disabled = false;
       }
 
       function renderMyRsvp() {
@@ -132,6 +169,29 @@
         alert("RSVP saved!");
       });
 
+      document.getElementById("inviteMembersBtn").addEventListener("click", function () {
+        const selectedIds = Array.from(document.querySelectorAll('input[name="inviteMember"]:checked'))
+          .map(function (input) { return input.value; });
+        const status = document.getElementById("inviteStatus");
+        if (!selectedIds.length) {
+          status.textContent = "Select at least one member to invite.";
+          status.className = "form-status error";
+          return;
+        }
+        try {
+          const invited = DB.inviteMembersToEvent(ev.id, selectedIds);
+          status.textContent = invited.length === 1
+            ? invited[0].name + " was invited."
+            : invited.length + " members were invited.";
+          status.className = "form-status success";
+          renderInvitePicker();
+          renderWhosComing();
+        } catch (error) {
+          status.textContent = error.message || "The invitations could not be saved.";
+          status.className = "form-status error";
+        }
+      });
+
       document.getElementById("cancelEventBtn").addEventListener("click", function () {
         if (!confirm("Cancel this event?")) return;
         DB.cancelEvent(ev.id);
@@ -150,6 +210,7 @@
       renderWhosComing();
       renderMyRsvp();
       renderHostControls();
+      renderInvitePicker();
     });
   </script>
 </body>

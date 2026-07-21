@@ -48,7 +48,7 @@ Every page talks to the data layer through the `DB` object in `js/data.js`. Page
 | Story | Where | Status |
 |-------|-------|--------|
 | 1 Create group | dashboard.html | ✅ working |
-| 2 Invite members | group.html | ✅ working |
+| 2 Invite members | group.html + event.html | ✅ group and event invitations working |
 | 3 Create event | event-edit.html | ✅ working |
 | 4 RSVP to event | event.html | ✅ working |
 | 6 Change RSVP | event.html (dropdown + save) | ✅ working |
@@ -63,6 +63,7 @@ Every page talks to the data layer through the `DB` object in `js/data.js`. Page
 - **Real email sending** for Story 5 — the RSVP link page exists; hook up an email service. (Sprint 2)
 - **Real backend + database** — replace `js/data.js` with API calls. (Sprint 0/1)
 - Maybe/not-going handling is in place; review wording and edge cases.
+- Event hosts can invite existing group members from the event page. Invited members remain in an "Awaiting response" list until they RSVP.
 
 ## Out of scope for now (V2 / V3)
 
